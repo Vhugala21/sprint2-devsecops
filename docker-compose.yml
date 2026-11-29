@@ -1,6 +1,15 @@
+# Employee Directory - Sprint 2 orchestration
+#
+# Topology (network segmentation):
+#   frontend-network : frontend <-> backend   (browser traffic via nginx proxy)
+#   backend-network  : backend  <-> db        (JDBC traffic)
+#   The Angular container never touches the database network and PostgreSQL
+#   never joins the frontend network - Spring Boot is the only bridge.
+
 services:
   db:
     image: postgres:15-alpine
+    restart: unless-stopped
     environment:
       POSTGRES_DB: ${POSTGRES_DB}
       POSTGRES_USER: ${POSTGRES_USER}
@@ -8,18 +17,26 @@ services:
     volumes:
       - pgdata:/var/lib/postgresql/data
     networks:
-      - backend-net
+      - backend-network
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      # $$ escapes compose interpolation -> shell inside the container expands it
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
       interval: 5s
       timeout: 3s
       retries: 10
+      start_period: 10s
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 512M
 
-  # Backend service - credentials are injected as environment variables that the
-  # placeholders in application.properties pick up (no hardcoded secrets in git)
   backend:
     build: ./backend
+    image: employee-directory/backend:v1.0.0
+    restart: unless-stopped
     environment:
+      # Credentials injected at runtime - nothing hardcoded in application.properties
       DB_URL: jdbc:postgresql://db:5432/${POSTGRES_DB}
       DB_USER: ${POSTGRES_USER}
       DB_PASSWORD: ${POSTGRES_PASSWORD}
@@ -29,19 +46,48 @@ services:
     ports:
       - "8080:8080"
     networks:
-      - backend-net
+      - frontend-network   # talks to nginx (inbound) and the browser-facing proxy
+      - backend-network    # talks to PostgreSQL
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/actuator/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 45s
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 768M
 
   frontend:
     build: ./frontend
+    image: employee-directory/frontend:v1.0.0
+    restart: unless-stopped
     depends_on:
-      - backend
+      backend:
+        condition: service_healthy
     ports:
-      - "4200:80"
+      - "4200:8080"
     networks:
-      - backend-net
+      - frontend-network   # strictly frontend-network - no path to the database
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 128M
 
 volumes:
   pgdata:
 
 networks:
-  backend-net:
+  frontend-network:
+    driver: bridge
+  backend-network:
+    driver: bridge
