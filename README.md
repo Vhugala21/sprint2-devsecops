@@ -30,14 +30,26 @@ A full-stack employee management application with a Java Spring Boot backend and
 │   │   ├── main/java/...    # Controllers, Services, Repositories, Entities
 │   │   └── test/            # Unit & integration tests
 │   ├── pom.xml
-│   └── Dockerfile
+│   ├── Dockerfile           # multi-stage: Maven build -> JRE Alpine runtime
+│   └── .dockerignore
 ├── frontend/                # Angular application
 │   ├── src/
 │   │   ├── app/             # Components, services
 │   │   └── assets/
 │   ├── package.json
-│   └── Dockerfile
-├── docker-compose.yml       # Local development stack
+│   ├── Dockerfile           # multi-stage: Node build -> Nginx Alpine runtime
+│   ├── nginx.conf           # serves on 8080 (non-root), proxies /api to backend
+│   └── .dockerignore
+├── docker-compose.yml       # orchestration, networks, healthchecks, limits
+├── scripts/
+│   ├── scan-images.sh       # Trivy scans (Task 3)
+│   ├── check-image-layers.sh# docker history evidence (Task 5)
+│   └── push-images.sh       # local registry + semver push (Task 8)
+├── security/
+│   ├── scans/               # Trivy logs (raw evidence)
+│   ├── image-layers/        # docker history dumps
+│   └── registry/            # registry catalog after push
+├── docs/sprint2-checklist.md# sprint requirement -> evidence map
 ├── .github/workflows/ci.yml # GitHub Actions CI pipeline
 └── .gitlab-ci.yml           # GitLab CI pipeline (alternative)
 ```
@@ -64,9 +76,12 @@ cp .env.example .env
 docker-compose up -d
 
 # Access:
-# Frontend: http://localhost:4200
+# Frontend: http://localhost:4200  (nginx listens on 8080 inside the container)
 # Backend API: http://localhost:8080/api
-# Database: localhost:5432
+# Database: not published to the host - reachable only on backend-network
+#
+# Wait for health before using it (db -> backend -> frontend chain):
+docker-compose ps
 ```
 
 ## Local Development (Without Docker)
@@ -125,6 +140,73 @@ No database credentials are committed to git. The placeholders in
 and `DB_PASSWORD` from the environment; Docker Compose and CI inject them at
 deploy time.
 
+## Sprint 2: Containerization & Image Security
+
+Full requirement-by-requirement evidence lives in
+[`docs/sprint2-checklist.md`](docs/sprint2-checklist.md). The short version:
+
+### Multi-stage images (Task 1)
+
+Both images are multi-stage, so compilers and package managers never reach the
+runtime layers:
+
+- **frontend**: `node:22-alpine` builds the Angular bundle -> only `dist/` is
+  copied into `nginx:1.30.8-alpine`.
+- **backend**: `maven:3.9-eclipse-temurin-25-alpine` packages the jar -> only
+  `app.jar` is copied into `eclipse-temurin:25-jre-alpine`.
+
+Verify yourself: `docker history employee-directory/backend:v1.0.0`
+
+### Hardened runtime (Task 4)
+
+- Dedicated system user/group `app` in both Dockerfiles, final `USER app`
+  (never root).
+- Nginx unprivileged: `user` directive removed, pid moved to
+  `/tmp/nginx.pid`, listening on **8080** instead of privileged port 80.
+- Backend listens on 8080 as before.
+
+### Network segmentation (Task 6)
+
+```
+browser ── :4200 ── frontend ── frontend-network ── backend ── backend-network ── db
+                                                    (only bridge between the two)
+```
+
+`frontend` never joins `backend-network`; `db` never joins `frontend-network`.
+
+### Health checks & resource limits (Task 7)
+
+- Dockerfile `HEALTHCHECK` + compose `healthcheck` for every service
+  (backend: Spring Boot Actuator `/actuator/health`, db: `pg_isready`).
+- `depends_on: condition: service_healthy` gates startup in order db -> backend
+  -> frontend.
+- CPU/memory caps: db 1 CPU/512M, backend 1 CPU/768M, frontend 0.5 CPU/128M.
+
+### Trivy scanning (Task 3)
+
+```bash
+./scripts/scan-images.sh          # writes security/scans/**
+```
+
+Two CVEs were found and fixed during the sprint:
+
+- jackson-core/databind 3.1.5 -> **3.1.7** (bumped `jackson-bom.version` in
+  `pom.xml`); fixable CVEs included DoS and path traversal issues.
+- frontend base moved off EOL Alpine 3.21 (fixable libxml2 CVEs) to pinned
+  `nginx:1.30.8-alpine` on Alpine 3.24.4.
+
+Current result: **0 vulnerabilities** on both images (OS + `app.jar`),
+raw logs in `security/scans/`.
+
+### Local private registry (Task 8)
+
+```bash
+./scripts/push-images.sh v1.0.0   # starts registry:2 on :5000, tags, pushes
+```
+
+Only immutable semantic tags are pushed (`v1.0.0`), never `latest`.
+Catalog evidence: `security/registry/registry-catalog.txt`.
+
 ## API Endpoints
 
 | Method | Endpoint | Description |
@@ -177,12 +259,12 @@ for security tooling.
 ### Docker Production Build
 
 ```bash
-# Build images
-docker build -t employee-directory/backend:latest ./backend
-docker build -t employee-directory/frontend:latest ./frontend
+# Build images (semantic tag, not a mutable latest)
+docker build -t employee-directory/backend:v1.0.0 ./backend
+docker build -t employee-directory/frontend:v1.0.0 ./frontend
 
-# Run with production compose (add reverse proxy, SSL, etc.)
-docker-compose -f docker-compose.yml -f docker-compose.prod.yml up -d
+# Push to the local private registry
+./scripts/push-images.sh v1.0.0
 ```
 
 ### Cloud Platforms
