@@ -1,0 +1,37 @@
+# Trivy summary - 2026-11-29 22:28 UTC
+# DB refreshed by scripts/scan-images.sh; trivy version below
+
+Version: 0.76.2
+Vulnerability DB:
+  Version: 2
+  UpdatedAt: 2026-11-29 19:07:16.832978601 +0000 UTC
+  NextUpdate: 2026-11-30 19:07:16.8329783 +0000 UTC
+  DownloadedAt: 2026-11-29 22:00:08.840620085 +0000 UTC
+Java DB:
+  Version: 1
+  UpdatedAt: 2026-11-29 01:12:49.358785139 +0000 UTC
+  NextUpdate: 2026-12-02 01:12:49.358784798 +0000 UTC
+  DownloadedAt: 2026-11-29 22:27:10.662865178 +0000 UTC
+
+== frontend v1.0.0 (full scan) ==
+Report Summary
+
+┌────────────────────────────────────────────────────┬────────┬─────────────────┐
+│                       Target                       │  Type  │ Vulnerabilities │
+├────────────────────────────────────────────────────┼────────┼─────────────────┤
+│ employee-directory/frontend:v1.0.0 (alpine 3.24.4) │ alpine │        0        │
+└────────────────────────────────────────────────────┴────────┴─────────────────┘
+Legend:
+- '-': Not scanned
+
+== backend v1.0.0 (full scan) ==
+Report Summary
+
+┌───────────────────────────────────────────────────┬────────┬─────────────────┐
+│                      Target                       │  Type  │ Vulnerabilities │
+├───────────────────────────────────────────────────┼────────┼─────────────────┤
+│ employee-directory/backend:v1.0.0 (alpine 3.24.4) │ alpine │        0        │
+├───────────────────────────────────────────────────┼────────┼─────────────────┤
+│ app/app.jar                                       │  jar   │        0        │
+└───────────────────────────────────────────────────┴────────┴─────────────────┘
+Legend:
