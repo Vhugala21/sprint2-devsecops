@@ -1,4 +1,28 @@
+# Build context hygiene - keep secrets, VCS data and local junk out of the image
+.git/
+.github/
+.gitignore
+.gitattributes
+
+# Environment files & secrets - never bake credentials into layers
+.env
+.env.*
+*.pem
+*.key
+id_rsa
+id_rsa.pub
+
+# Dependencies & build output (rebuilt inside the container)
 node_modules/
 dist/
 .angular/
-.git/
+coverage/
+
+# Local editor / tooling state
+.vscode/
+.idea/
+*.log
+npm-debug.log*
+Dockerfile
+.dockerignore
+README.md

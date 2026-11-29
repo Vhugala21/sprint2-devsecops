@@ -1,2 +1,26 @@
-target/
+# Build context hygiene - keep secrets, VCS data and local junk out of the image
 .git/
+.github/
+.gitignore
+.gitattributes
+
+# Environment files & secrets - never bake credentials into layers
+.env
+.env.*
+*.pem
+*.key
+id_rsa
+id_rsa.pub
+
+# Build output (rebuilt inside the container - stale jars must not sneak in)
+target/
+*.jar
+!.mvn/wrapper/maven-wrapper.jar
+
+# Local editor / tooling state
+.vscode/
+.idea/
+*.log
+Dockerfile
+.dockerignore
+README.md
