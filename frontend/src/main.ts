@@ -1,6 +1,13 @@
 import { bootstrapApplication } from '@angular/platform-browser';
-import { appConfig } from './app/app.config';
-import { AppComponent } from './app/app.component';
+import { provideHttpClient } from '@angular/common/http';
+import { importProvidersFrom } from '@angular/core';
+import { EmployeesComponent } from './app/employees.component';
+import { Building2, Check, LucideAngularModule, Plus, Search, Trash2, UserRoundPlus, UsersRound } from 'lucide-angular';
 
-bootstrapApplication(AppComponent, appConfig)
-  .catch((err) => console.error(err));
+bootstrapApplication(EmployeesComponent, {
+  providers: [
+    provideHttpClient(),
+    importProvidersFrom(LucideAngularModule.pick({ Building2, Check, Plus, Search, Trash2, UserRoundPlus, UsersRound })),
+  ],
+})
+  .catch(err => console.error(err));

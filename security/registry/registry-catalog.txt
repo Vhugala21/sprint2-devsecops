@@ -1,0 +1,13 @@
+# Local private registry catalog - 2026-11-29 22:28 UTC
+
+GET /v2/_catalog
+{"repositories":["employee-directory/backend","employee-directory/frontend"]}
+
+
+GET /v2/employee-directory/backend/tags/list
+{"name":"employee-directory/backend","tags":["v1.0.0"]}
+
+
+GET /v2/employee-directory/frontend/tags/list
+{"name":"employee-directory/frontend","tags":["v1.0.0"]}
+
